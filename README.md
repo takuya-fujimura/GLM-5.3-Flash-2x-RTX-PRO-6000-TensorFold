@@ -154,7 +154,7 @@ Settings are layered: `scripts/config.sh` defaults, then `.env` (literal `KEY=va
 | `CONTEXT_RETRY` | `1` | After a memory refusal, start once more with a window that fits |
 | `CONTEXT_FIT_MARGIN` | `0.93` | Fraction of the computed window that the retry asks for |
 | `KV` | `fp8` | `--kv-cache`: `fp8` (e4m3 caches, one window per stream) or `bf16` (exact, shared KV pages) |
-| `KV_PAGES` | `on` | `TF_KV_PAGES`. `on`: every stream draws its KV from one shared pool of 512-row pages, and `CONTEXT` is one request's cap; a request that doesn't fit waits for pages. `off`: with `KV=fp8`, a fixed window per stream. fp8 on pages needs engine patches 0017–0025 |
+| `KV_PAGES` | `on` | `TF_KV_PAGES`. `on`: every stream draws its KV from one shared pool of 512-row pages, and `CONTEXT` is one request's cap; a request that doesn't fit waits for pages. `off`: with `KV=fp8`, a fixed window per stream. fp8 on pages needs engine patches `0004`-`0006`, `0015` and `0016` |
 | `CE_EXCHANGE` | `1` | `TF_GLM_CE_EXCHANGE`: prompt exchanges between the ranks by copy engines (same bits) |
 | `ABSORB_MMA` | `0` | `TF_GLM_ABSORB_MMA`: prompt absorb_q/expand_v on tensor cores. Only the fp32 summation order changes, so replies are not byte-identical to `0` |
 | `W8A8` | `0` | `TF_GLM_W8A8`: int8 activations in prompt dense GEMMs. A real rounding of activations: validate on your own eval before turning it on |
@@ -327,7 +327,7 @@ full overlay measured about 15% below the parent on code. Not measured on this h
 
 ## Engine patches
 
-`patches/engine/` holds 13 patches (`0004`-`0016`) on TensorFold v1.3.6 (`f56b1420`), applied in order at image build.
+`patches/engine/` holds 15 patches (`0004`-`0018`) on TensorFold v1.3.6 (`f56b1420`), applied in order at image build.
 Earlier numbers (`0001`-`0003`, then the 100+ of the 1.2 stack) are upstream's now; `docs/tf-1.3.6-port.md` has the
 decision per patch. What is left:
 

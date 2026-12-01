@@ -14,7 +14,7 @@ Image built, not deployed: `tensorfold-glm53-zig:c62dbc5b410e` (`scripts/prepare
 
 With `0017`-`0018` added (15 patches) the image is **`tensorfold-glm53-zig:27c7ba4fe0d3`** (`tf.patches=27c7ba4fe0d3`, id
 `sha256:e1324a4ed56d`, 5.08 GB, `tensorfold-native 1.3.6`; `zig build install native grammar` took 631 s with `ZIG_JOBS=6`,
-the Dockerfile applied all 15 patches). Built, not deployed.
+the Dockerfile applied all 15 patches). Built 2026-11-27; the production switch to this image ran 2026-11-30 (the CHANGELOG has the record).
 
 ## Decision per patch
 
@@ -82,6 +82,10 @@ full-attention kernel, #3790; replies with images can differ), `TF_GLM_DRAFT_SPL
 
 ## Restart-window validation (GPU), in order
 
+2026-11-30: the switch to `27c7ba4fe0d3` ran under the production env; the start-time checks and the live pass (health,
+a greedy reply, an image request, host prompt-cache resume) are in the CHANGELOG. The ordered checklist below stays as
+the from-scratch validation record; the KV_SHARD step has not run beyond its host suites yet.
+
 1. Image `docker run --rm --network none ... tensorfold-native --version` and `capabilities --json` (no GPU) match
    v1.3.6; `tf-cuda-test` is in the image.
 2. `GPUS=0,1 ./start.sh` with the production env unchanged; rank logs: no `unknown setting` or `refused`, the deprecation
@@ -105,7 +109,7 @@ in upstream v1.3.6.
 
 | Patch | Decision | Evidence |
 | --- | --- | --- |
-| 0017 a sharded stream's reply is capped to what one part holds | ported (clean) | `cuda_pages.zig`'s two hunks apply as they were: 0013's sharded open kept the same lines (`if (p.shard) |x|`, `n > tableLen`, `n > x.parts.h`), and `replyFor`/`Parts.h` are unchanged. `glm_image_cache_host.zig` takes `c.pages.shard = null` explicitly (the field defaults to null; `replyFor` now reads it). `cuda_kv_shard_pages_test.zig` gains 0006's test unchanged. Upstream 1.3.6 still budgets `p.pool.total()` in `replyFor` with no shard branch, and `openWithFor`'s sharded branch counts the asked reply, so a chat past about half the window still fails `PoolTooSmall`; the fix is not upstream. |
+| 0017 a sharded stream's reply is capped to what one part holds | ported (clean) | `cuda_pages.zig`'s two hunks apply as they were: 0013's sharded open kept the same lines (`if (p.shard) |x|`, `n > tableLen`, `n > x.parts.h`), and `replyFor`/`Parts.h` are unchanged. `glm_image_cache_host.zig` takes `c.pages.shard = null` explicitly (the field defaults to null; `replyFor` now reads it). `cuda_kv_shard_pages_test.zig` gains 0006's test unchanged. Neither fix is upstream: v1.3.6 has no `replyFor`/`openWithFor`/`KV_SHARD` at all (those come from this recipe's `0008` and `0013`, which still budget `p.pool.total()` pool-wide and count the asked reply in the sharded open), so a chat past about half the window still fails `PoolTooSmall`. |
 | 0018 a call after an opener its prose follows is the call (0096) | ported (clean) | Both `tool_parse.zig` hunks and the test hunks apply as they were; 0011's `openaiCall` refusal path and rejection logging sit in the same envelope loop and are untouched. Upstream's `parseWith` has no retry from an inner opener (only the first opener begins the envelope), so the fix is not upstream. |
 
 The two patches were committed on a scratch clone of the ported tree (base `f56b1420` + `0004`-`0016`) and regenerated with
